@@ -1,0 +1,54 @@
+webhook:
+  port: 9120
+  host: "0.0.0.0"
+
+  # IP白名单 (可选，用于限制访问来源)
+  # 不配置则允许所有IP访问
+  # 支持 CIDR 格式，如 192.168.100.0/24 表示整个网段
+  # 也可通过环境变量 ALLOWED_IPS 追加（逗号分隔），两者取并集
+  # 示例:
+  # allowed_ips:
+  #   - "127.0.0.1"        # 本地
+  #   - "192.168.100.0/24" # 内网网段
+  #   - "10.0.0.10"        # 单个IP
+  allowed_ips: []
+
+# API认证token (可选，用于保护查询接口)
+# 设置后，请求需要携带 Authorization: Bearer <token> 或 query参数 ?token=<token>
+# 不设置则不启用认证
+api_token: "${API_TOKEN}"
+
+# Agentic多轮推理配置
+agentic:
+  enabled: true  # 启用多轮推理模式，false则使用简单单轮模式
+  max_rounds: 5  # 最大推理轮次
+  reasoning_timeout: 300  # 推理超时时间(秒)
+  confidence_threshold: 0.85  # 置信度阈值，达到时可终止
+  termination_conditions:
+    max_rounds_reached: true
+    sufficient_information: true
+    no_new_information: true
+    confidence_threshold_met: true
+  session:
+    storage: "memory"  # 会话存储方式: memory 或 file
+    cleanup_interval: 3600  # 会话清理间隔(秒)
+  fallback:
+    on_error: "default_commands"  # Agentic出错时的降级策略
+    default_commands:  # 降级时使用的默认命令
+      - check_cpu
+      - check_memory
+      - check_disk
+
+notification:
+  alert_api_url: "${ALERT_API_URL}"
+  alert_api_token: "${ALERT_API_TOKEN}"
+  feishu_webhook_url: "${FEISHU_WEBHOOK_URL}"
+  timeout: 10
+
+executor:
+  timeout: 60
+  max_output_length: 2000
+
+logging:
+  level: "INFO"
+  file: "/var/log/ops-agent/agent.log"
