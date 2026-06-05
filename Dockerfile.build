@@ -1,0 +1,29 @@
+# 在 Windows 上使用 Docker 编译 Linux 可执行文件
+# docker build -t ops-agent-builder .
+# docker run --rm -v ./dist:/dist ops-agent-builder
+
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# 安装系统依赖（PyInstaller 需要）
+RUN apt-get update && apt-get install -y \
+    binutils \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装 Python 依赖
+RUN pip install pyinstaller
+
+# 复制项目文件
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY src/ ./src/
+COPY config/ ./config/
+COPY .env.example ./.env.example
+
+# 打包
+RUN pyinstaller --onefile --name ops-agent --hidden-import openai src/main.py
+
+# 输出到挂载目录
+CMD ["cp", "dist/ops-agent", "/dist/ops-agent"]

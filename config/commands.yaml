@@ -1,0 +1,630 @@
+commands:
+  # ==================== 系统基础信息 ====================
+  check_cpu:
+    template: "top -b -n 1 | head -20"
+    description: "检查CPU使用情况"
+
+  check_cpu_detail:
+    template: "mpstat -P ALL 1 1"
+    description: "检查各核心CPU使用详情"
+
+  check_memory:
+    template: "free -h"
+    description: "检查内存使用情况"
+
+  check_memory_detail:
+    template: "vmstat 1 3"
+    description: "检查内存和swap详细活动"
+
+  check_disk:
+    template: "df -h"
+    description: "检查磁盘使用情况"
+
+  check_disk_inode:
+    template: "df -i"
+    description: "检查inode使用情况"
+
+  check_disk_io:
+    template: "iostat -x 1 3"
+    description: "检查磁盘IO性能"
+
+  check_disk_mount:
+    template: "mount | grep -E '(xfs|ext4|nfs)'"
+    description: "检查磁盘挂载情况"
+
+  # 磁盘空间深度分析 (排除虚拟文件系统以加速)
+  check_disk_usage_root:
+    template: "du -h --max-depth=1 --exclude='/proc' --exclude='/sys' --exclude='/dev' --exclude='/run' --exclude='/var/lib/docker' / 2>/dev/null | sort -rh | head -20"
+    description: "分析根目录下各一级目录的磁盘占用大小(排除虚拟文件系统)"
+
+  check_disk_usage_var:
+    template: "du -h --max-depth=2 /var 2>/dev/null | sort -rh | head -20"
+    description: "分析/var目录下各子目录的磁盘占用"
+
+  check_disk_usage_usr:
+    template: "du -h --max-depth=1 /usr 2>/dev/null | sort -rh | head -20"
+    description: "分析/usr目录下各子目录的磁盘占用"
+
+  check_disk_usage_home:
+    template: "du -h --max-depth=1 /home 2>/dev/null | sort -rh | head -20"
+    description: "分析/home目录下各用户的磁盘占用"
+
+  check_disk_usage_log:
+    template: "du -h --max-depth=1 /var/log 2>/dev/null | sort -rh | head -20"
+    description: "分析日志目录的磁盘占用"
+
+  check_disk_usage_tmp:
+    template: "du -sh /tmp /var/tmp 2>/dev/null"
+    description: "检查临时目录的磁盘占用"
+
+  check_large_dirs:
+    template: "du -sh --exclude='/proc' --exclude='/sys' --exclude='/dev' {directory}/* 2>/dev/null | sort -rh | head -10"
+    description: "分析指定目录下各子目录的磁盘占用"
+    params:
+      directory:
+        type: path
+        pattern: '^[\w\-./]+$'
+        default: "/"
+
+  check_large_files_all:
+    template: "find / -path '/proc' -prune -o -path '/sys' -prune -o -type f -size +100M -print 2>/dev/null | xargs ls -lh 2>/dev/null | sort -k5 -rh | head -20"
+    description: "查找全系统中大于100M的大文件(排除虚拟文件系统)"
+
+  check_large_files_var:
+    template: "find /var -type f -size +50M 2>/dev/null | xargs ls -lh 2>/dev/null | sort -k5 -rh | head -10"
+    description: "查找/var目录下大于50M的大文件"
+
+  check_log_file_sizes:
+    template: "find /var/log -type f -name '*.log' -exec ls -lh {} \\; 2>/dev/null | sort -k5 -rh | head -20"
+    description: "列出日志文件大小"
+
+  check_old_logs:
+    template: "find /var/log -type f -name '*.log' -mtime +30 -exec ls -lh {} \\; 2>/dev/null | head -20"
+    description: "查找30天前的旧日志文件"
+
+  check_journal_size:
+    template: "journalctl --disk-usage"
+    description: "检查systemd journal日志占用空间"
+
+  check_package_cache:
+    template: "du -sh /var/cache/yum /var/cache/apt /var/cache/pacman 2>/dev/null"
+    description: "检查软件包缓存占用空间"
+
+  check_docker_disk:
+    template: "docker system df 2>/dev/null || echo 'Docker not installed or not running'"
+    description: "检查Docker磁盘占用"
+
+  check_docker_images_size:
+    template: "docker images --format 'table {{.Repository}}\\t{{.Tag}}\\t{{.Size}}' 2>/dev/null | head -20"
+    description: "列出Docker镜像大小"
+
+  check_system_load:
+    template: "cat /proc/loadavg"
+    description: "检查系统负载"
+
+  check_uptime:
+    template: "uptime"
+    description: "检查系统运行时间和负载"
+
+  check_kernel_version:
+    template: "uname -r"
+    description: "检查内核版本"
+
+  check_os_version:
+    template: "cat /etc/os-release"
+    description: "检查操作系统版本"
+
+  check_hostname:
+    template: "hostname"
+    description: "检查主机名"
+
+  check_time_sync:
+    template: "timedatectl status"
+    description: "检查时间同步状态"
+
+  check_crontab:
+    template: "crontab -l"
+    description: "检查当前用户定时任务"
+
+  # ==================== 进程管理 ====================
+  check_process:
+    template: "ps aux | grep {process_name}"
+    description: "检查指定进程"
+    params:
+      process_name:
+        type: alphanumeric
+        pattern: '^[\w\-]+$'
+
+  check_process_tree:
+    template: "pstree -p"
+    description: "查看进程树"
+
+  check_top_processes:
+    template: "ps aux --sort=-%cpu | head -10"
+    description: "查看CPU占用最高的进程"
+
+  check_top_memory_processes:
+    template: "ps aux --sort=-%mem | head -10"
+    description: "查看内存占用最高的进程"
+
+  check_process_count:
+    template: "ps aux | wc -l"
+    description: "统计进程数量"
+
+  check_zombie_processes:
+    template: "ps aux | awk '$8 ~ /Z/ {print}'"
+    description: "检查僵尸进程"
+
+  # ==================== 网络诊断 ====================
+  check_network:
+    template: "netstat -tuln"
+    description: "检查网络连接和监听端口"
+
+  check_network_connections:
+    template: "ss -s"
+    description: "检查网络连接统计"
+
+  check_network_traffic:
+    template: "sar -n DEV 1 3"
+    description: "检查网络流量"
+
+  check_network_interfaces:
+    template: "ip addr show"
+    description: "检查网络接口配置"
+
+  check_network_routes:
+    template: "ip route show"
+    description: "检查路由表"
+
+  check_ping:
+    template: "ping -c 3 {target}"
+    description: "网络连通性测试"
+    params:
+      target:
+        type: hostname_or_ip
+        pattern: '^[\w\.\-]+$'
+
+  check_ping_local:
+    template: "ping -c 1 127.0.0.1"
+    description: "本地网络栈测试"
+
+  check_traceroute:
+    template: "traceroute -m 10 {target}"
+    description: "路由跟踪"
+    params:
+      target:
+        type: hostname_or_ip
+        pattern: '^[\w\.\-]+$'
+
+  check_dns:
+    template: "nslookup {domain}"
+    description: "DNS解析检查"
+    params:
+      domain:
+        type: hostname
+        pattern: '^[\w\.\-]+$'
+
+  check_dns_reverse:
+    template: "nslookup {ip}"
+    description: "反向DNS解析"
+    params:
+      ip:
+        type: ip_address
+        pattern: '^[\d\.]+$'
+
+  check_http_response:
+    template: "curl -I -m 5 {url}"
+    description: "HTTP响应头检查"
+    params:
+      url:
+        type: url
+        pattern: '^https?://[\w\.\-/:@%_+~#=]+(\?[\w\.\-/:@%_+~#=&]*)?$'
+
+  check_http_content:
+    template: "curl -s -m 5 {url} | head -20"
+    description: "HTTP内容检查"
+    params:
+      url:
+        type: url
+        pattern: '^https?://[\w\.\-/:@%_+~#=]+(\?[\w\.\-/:@%_+~#=&]*)?$'
+
+  check_port:
+    template: "ss -tlnp | grep {port}"
+    description: "检查端口监听"
+    params:
+      port:
+        type: integer
+        min: 1
+        max: 65535
+
+  check_port_remote:
+    template: "nc -zv {host} {port}"
+    description: "远程端口连通性检查"
+    params:
+      host:
+        type: hostname_or_ip
+        pattern: '^[\w\.\-]+$'
+      port:
+        type: integer
+        min: 1
+        max: 65535
+
+  check_firewall_status:
+    template: "iptables -L -n | head -20"
+    description: "检查防火墙规则"
+
+  # ==================== 服务管理 ====================
+  check_service_status:
+    template: "systemctl status {service_name}"
+    description: "检查服务状态"
+    params:
+      service_name:
+        type: alphanumeric
+        pattern: '^[\w\-]+$'
+
+  check_service_logs:
+    template: "journalctl -u {service_name} -n 100 --no-pager"
+    description: "查看服务日志"
+    params:
+      service_name:
+        type: alphanumeric
+        pattern: '^[\w\-]+$'
+
+  check_all_services:
+    template: "systemctl list-units --type=service --state=running"
+    description: "列出所有运行的服务"
+
+  check_failed_services:
+    template: "systemctl list-units --type=service --state=failed"
+    description: "列出失败的服务"
+
+  # ==================== 日志检查 ====================
+  check_system_log:
+    template: "tail -50 /var/log/messages"
+    description: "检查系统日志"
+
+  check_kernel_log:
+    template: "dmesg | tail -50"
+    description: "检查内核日志"
+
+  check_auth_log:
+    template: "tail -50 /var/log/auth.log"
+    description: "检查认证日志"
+
+  check_secure_log:
+    template: "tail -50 /var/log/secure"
+    description: "检查安全日志"
+
+  check_syslog_errors:
+    template: "grep -i 'error\\|fail\\|critical' /var/log/messages | tail -20"
+    description: "检查系统日志中的错误"
+
+  # ==================== 文件系统 ====================
+  check_file_permissions:
+    template: "ls -la {file_path}"
+    description: "检查文件权限"
+    params:
+      file_path:
+        type: path
+        pattern: '^[\w\-./]+$'
+
+  check_directory_size:
+    template: "du -sh {directory}"
+    description: "检查目录大小"
+    params:
+      directory:
+        type: path
+        pattern: '^[\w\-./]+$'
+
+  check_large_files:
+    template: "find {directory} -type f -size +100M 2>/dev/null | head -10"
+    description: "查找大文件"
+    params:
+      directory:
+        type: path
+        pattern: '^[\w\-./]+$'
+
+  check_recent_files:
+    template: "find {directory} -type f -mtime -1 2>/dev/null | head -20"
+    description: "查找最近修改的文件"
+    params:
+      directory:
+        type: path
+        pattern: '^[\w\-./]+$'
+
+  check_file_count:
+    template: "find {directory} -type f | wc -l"
+    description: "统计文件数量"
+    params:
+      directory:
+        type: path
+        pattern: '^[\w\-./]+$'
+
+  check_disk_errors:
+    template: "dmesg | grep -i 'I/O error\\|disk error\\|read error' | tail -10"
+    description: "检查磁盘错误信息"
+
+  # ==================== 安全检查 ====================
+  check_login_history:
+    template: "last -n 10"
+    description: "检查登录历史"
+
+  check_current_logins:
+    template: "w"
+    description: "检查当前登录用户"
+
+  check_ssh_config:
+    template: "cat /etc/ssh/sshd_config | grep -E '^(PermitRootLogin|PasswordAuthentication|Port)'"
+    description: "检查SSH配置"
+
+  check_ssh_keys:
+    template: "ls -la ~/.ssh/"
+    description: "检查SSH密钥"
+
+  check_users:
+    template: "cat /etc/passwd | grep -v nologin"
+    description: "检查可登录用户"
+
+  check_sudo_log:
+    template: "grep 'sudo' /var/log/auth.log | tail -10"
+    description: "检查sudo操作日志"
+
+  # ==================== Web服务检查 ====================
+  check_nginx_status:
+    template: "systemctl status nginx"
+    description: "检查Nginx服务状态"
+
+  check_nginx_config:
+    template: "nginx -t"
+    description: "检查Nginx配置"
+
+  check_nginx_connections:
+    template: "nginx-status 2>/dev/null || curl -s http://localhost/nginx_status"
+    description: "检查Nginx连接状态"
+
+  check_nginx_log_dir:
+    template: "ls -laR /data/nginx_logs/"
+    description: "查看Nginx日志目录结构"
+
+  check_nginx_log_files:
+    template: "find /data/nginx_logs/ -type f -name '*.log' | head -20"
+    description: "列出Nginx日志目录所有日志文件"
+
+  check_nginx_log_size:
+    template: "du -sh /data/nginx_logs/*"
+    description: "检查Nginx日志文件大小"
+
+  check_nginx_log:
+    template: "tail -100 {log_file}"
+    description: "查看指定Nginx日志文件"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+
+  check_nginx_log_errors:
+    template: "grep -i 'error\\|fail\\|upstream timed out' {log_file} | tail -50"
+    description: "检查Nginx日志中的错误"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+        default: "/data/nginx_logs/error.log"
+
+  check_nginx_log_404:
+    template: "grep ' 404 ' {log_file} | tail -20"
+    description: "检查Nginx 404错误"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+
+  check_nginx_log_500:
+    template: "grep -E ' 5[0-9][0-9] ' {log_file} | tail -20"
+    description: "检查Nginx 5xx错误"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+
+  check_nginx_log_slow:
+    template: "awk '$NF > {threshold} {print}' {log_file} | tail -20"
+    description: "检查Nginx慢请求"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+      threshold:
+        type: integer
+        min: 1
+        max: 30
+        default: 2
+
+  check_nginx_log_top_ips:
+    template: "awk '{print $1}' {log_file} | sort | uniq -c | sort -rn | head -10"
+    description: "检查Nginx访问量最高的IP"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+
+  check_nginx_log_top_urls:
+    template: "awk '{print $7}' {log_file} | sort | uniq -c | sort -rn | head -10"
+    description: "检查Nginx访问量最高的URL"
+    params:
+      log_file:
+        type: path
+        pattern: '^/data/nginx_logs/[\w\-./]+\.log$'
+
+  check_nginx_log_recent:
+    template: "ls -lt /data/nginx_logs/ | head -10"
+    description: "检查最近修改的Nginx日志文件"
+
+  check_apache_status:
+    template: "systemctl status httpd"
+    description: "检查Apache服务状态"
+
+  check_apache_config:
+    template: "apachectl configtest"
+    description: "检查Apache配置"
+
+  # ==================== 容器检查 ====================
+  check_docker_status:
+    template: "systemctl status docker"
+    description: "检查Docker服务状态"
+
+  check_docker_containers:
+    template: "docker ps -a"
+    description: "列出所有容器"
+
+  check_docker_images:
+    template: "docker images"
+    description: "列出Docker镜像"
+
+  check_docker_logs:
+    template: "docker logs --tail 50 {container_name}"
+    description: "查看容器日志"
+    params:
+      container_name:
+        type: alphanumeric
+        pattern: '^[\w\-]+$'
+
+  check_docker_resources:
+    template: "docker stats --no-stream"
+    description: "检查容器资源使用"
+
+  # ==================== Java应用检查 ====================
+  check_java_processes:
+    template: "ps aux | grep java"
+    description: "检查Java进程"
+
+  check_jvm_memory:
+    template: "jstat -gc {pid} 1 3"
+    description: "检查JVM内存使用"
+    params:
+      pid:
+        type: integer
+        min: 1
+        max: 4194304
+
+  check_jvm_threads:
+    template: "jstack {pid} | grep -c 'java.lang.Thread.State'"
+    description: "检查JVM线程数"
+    params:
+      pid:
+        type: integer
+        min: 1
+        max: 4194304
+
+  # ==================== 环境变量 ====================
+  check_env_vars:
+    template: "env | grep -E '(PATH|JAVA_HOME|PYTHON|NODE)'"
+    description: "检查关键环境变量"
+
+  check_path:
+    template: "echo $PATH"
+    description: "检查PATH环境变量"
+
+  # ==================== 资源限制 ====================
+  check_ulimit:
+    template: "ulimit -a"
+    description: "检查资源限制"
+
+  check_file_handles:
+    template: "lsof | wc -l"
+    description: "检查打开的文件句柄数"
+
+  check_max_file_handles:
+    template: "cat /proc/sys/fs/file-max"
+    description: "检查最大文件句柄数"
+
+  # ==================== 常见应用检查 ====================
+  check_app_log_dir:
+    template: "ls -la /var/log/{app_name}/"
+    description: "检查应用日志目录"
+    params:
+      app_name:
+        type: alphanumeric
+        pattern: '^[\w\-]+$'
+
+  check_app_config:
+    template: "cat /etc/{app_name}/{app_name}.conf | head -50"
+    description: "检查应用配置文件"
+    params:
+      app_name:
+        type: alphanumeric
+        pattern: '^(nginx|apache|httpd|mysql|redis|mongodb|rabbitmq|kafka|zookeeper)$'
+
+  check_web_root:
+    template: "ls -la /var/www/html/"
+    description: "检查Web根目录"
+
+  # ==================== 快速诊断 ====================
+  check_quick_health:
+    template: "echo '=== CPU ===' && top -b -n 1 | head -5 && echo '=== Memory ===' && free -h && echo '=== Disk ===' && df -h | head -5 && echo '=== Load ===' && uptime"
+    description: "快速系统健康检查"
+
+  check_network_health:
+    template: "echo '=== Interfaces ===' && ip addr show | grep -E 'inet|UP' && echo '=== Connections ===' && ss -s && echo '=== Routes ===' && ip route show | head 5"
+    description: "快速网络健康检查"
+
+  # ==================== GuestOS 深度诊断补充 ====================
+  check_iptables_rules:
+    template: "iptables -L -n -v --line-numbers"
+    description: "检查本地防火墙规则"
+
+  check_open_files:
+    template: "lsof | wc -l"
+    description: "检查打开文件句柄总数"
+
+  check_file_handles_limit:
+    template: "ulimit -n"
+    description: "检查文件句柄限制"
+
+  check_cron_jobs:
+    template: "for user in $(cut -f1 -d: /etc/passwd); do echo \"=== $user ===\"; crontab -u $user -l 2>/dev/null; done"
+    description: "检查所有用户的定时任务"
+
+  check_oom_score:
+    template: "for pid in $(ps aux --sort=-%mem | head -6 | tail -5 | awk '{print $2}'); do echo -n \"PID $pid: \"; cat /proc/$pid/oom_score 2>/dev/null; done"
+    description: "检查高内存进程的 OOM 分数"
+
+  check_kernel_params:
+    template: "sysctl -a | grep -E '(vm.swappiness|vm.dirty|net.core|net.ipv4.tcp|kernel.pid_max|fs.file-max)'"
+    description: "检查关键内核参数"
+
+  check_swap_usage:
+    template: "swapon --show && echo '---' && cat /proc/swaps"
+    description: "检查 swap 使用情况"
+
+  check_oom_killer:
+    template: "dmesg | grep -i 'oom\\|killed process' | tail -20"
+    description: "检查 OOM Killer 历史记录"
+
+  check_systemd_failed:
+    template: "systemctl --failed"
+    description: "检查失败的 systemd 单元"
+
+  check_selinux_status:
+    template: "getenforce 2>/dev/null || echo 'SELinux not installed'"
+    description: "检查 SELinux 状态"
+
+  check_audit_log:
+    template: "ausearch -m avc -ts recent 2>/dev/null | tail -20 || echo 'auditd not available'"
+    description: "检查 SELinux 审计日志"
+
+  check_tcp_retrans:
+    template: "netstat -s | grep -i retrans"
+    description: "检查 TCP 重传统计"
+
+  check_socket_buffer:
+    template: "ss -tmi | head -30"
+    description: "检查 TCP socket 内存和拥塞信息"
+
+  check_arp_table:
+    template: "arp -n"
+    description: "检查 ARP 表"
+
+  check_bond_status:
+    template: "cat /proc/net/bonding/bond0 2>/dev/null || echo 'No bond0 interface'"
+    description: "检查网卡绑定状态"

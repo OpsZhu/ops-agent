@@ -1,0 +1,64 @@
+verifications:
+  check_cpu:
+    description: "CPU 使用率检查"
+    success_criteria: "命令成功执行，输出包含 CPU 使用率数据"
+    thresholds:
+      normal: {max: 70, description: "正常"}
+      warning: {min: 70, max: 90, description: "偏高，需关注"}
+      critical: {min: 90, max: 100, description: "严重，需立即处理"}
+
+  check_disk:
+    description: "磁盘使用率检查"
+    success_criteria: "命令成功执行，输出包含各分区使用率"
+    thresholds:
+      normal: {max: 80, description: "正常"}
+      warning: {min: 80, max: 90, description: "空间紧张"}
+      critical: {min: 90, max: 100, description: "即将满载"}
+
+  check_memory:
+    description: "内存使用率检查"
+    success_criteria: "命令成功执行，输出包含内存总量和使用量"
+    thresholds:
+      normal: {max: 80, description: "正常"}
+      warning: {min: 80, max: 95, description: "内存紧张"}
+      critical: {min: 95, max: 100, description: "内存不足"}
+
+  check_system_load:
+    description: "系统负载检查"
+    success_criteria: "命令成功执行，输出包含 1/5/15 分钟负载"
+    thresholds:
+      normal: {max: "CPU核心数", description: "正常"}
+      warning: {max: "CPU核心数*2", description: "负载偏高"}
+      critical: {min: "CPU核心数*2", description: "严重过载"}
+
+  check_disk_io:
+    description: "磁盘IO性能检查"
+    success_criteria: "命令成功执行，输出包含磁盘读写速率和等待时间"
+    thresholds:
+      normal: {max: "await < 10ms", description: "正常"}
+      warning: {max: "await < 30ms", description: "IO 延迟偏高"}
+      critical: {min: "await >= 30ms", description: "IO 严重延迟"}
+
+  check_inode:
+    description: "inode 使用率检查"
+    success_criteria: "命令成功执行，输出包含各分区 inode 使用率"
+    thresholds:
+      normal: {max: 80, description: "正常"}
+      warning: {min: 80, max: 90, description: "inode 紧张"}
+      critical: {min: 90, max: 100, description: "inode 即将耗尽"}
+
+  check_network_connections:
+    description: "网络连接数检查"
+    success_criteria: "命令成功执行，输出包含 TCP 连接统计"
+    thresholds:
+      normal: {max: 10000, description: "正常"}
+      warning: {min: 10000, max: 50000, description: "连接数偏高"}
+      critical: {min: 50000, description: "连接数过高"}
+
+  check_zombie_processes:
+    description: "僵尸进程检查"
+    success_criteria: "命令成功执行"
+    thresholds:
+      normal: {max: 0, description: "无僵尸进程"}
+      warning: {min: 1, max: 5, description: "存在少量僵尸进程"}
+      critical: {min: 5, description: "存在大量僵尸进程"}

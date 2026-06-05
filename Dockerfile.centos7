@@ -1,0 +1,65 @@
+# CentOS 7 打包镜像 - 兼容更多 Linux 发行版 (GLIBC 2.17+)
+# 编译 Python 3.9 源码确保 GLIBC 2.17 兼容性
+# docker build -t ops-agent-builder-centos7 -f Dockerfile.centos7 .
+
+FROM centos:7
+
+WORKDIR /app
+
+# CentOS 7 EOL - 使用 vault 仓库
+RUN sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-* && \
+    sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-* && \
+    yum install -y \
+    gcc \
+    make \
+    zlib-devel \
+    openssl-devel \
+    libffi-devel \
+    bzip2-devel \
+    readline-devel \
+    sqlite-devel \
+    binutils \
+    wget \
+    && yum clean all
+
+# 编译 Python 3.9.20 源码 (GLIBC 2.17 兼容)
+RUN wget https://www.python.org/ftp/python/3.9.20/Python-3.9.20.tgz && \
+    tar xzf Python-3.9.20.tgz && \
+    cd Python-3.9.20 && \
+    ./configure --enable-optimizations --enable-shared --prefix=/usr/local/python39 && \
+    make altinstall && \
+    cd .. && rm -rf Python-3.9.20*
+
+# 设置 Python 3.9 为默认 + 配置共享库路径
+RUN ln -sf /usr/local/python39/bin/python3.9 /usr/bin/python && \
+    ln -sf /usr/local/python39/bin/pip3.9 /usr/bin/pip && \
+    echo "/usr/local/python39/lib" > /etc/ld.so.conf.d/python39.conf && \
+    ldconfig
+
+# 安装 PyInstaller 并创建符号链接
+RUN pip install pyinstaller && \
+    ln -sf /usr/local/python39/bin/pyinstaller /usr/bin/pyinstaller
+
+# 安装依赖 (降级 urllib3 支持 OpenSSL 1.0.2k)
+RUN pip install \
+    flask \
+    requests \
+    "urllib3<2" \
+    dashscope \
+    pyyaml \
+    python-dotenv \
+    openai
+
+# 复制源代码和配置
+COPY src/ ./src/
+COPY config/ ./config/
+
+# 打包（添加 config 目录）
+RUN pyinstaller --onefile \
+    --name ops-agent \
+    --add-data "config:config" \
+    --hidden-import openai \
+    src/main.py
+
+# 输出
+CMD ["cp", "dist/ops-agent", "/dist/ops-agent"]
