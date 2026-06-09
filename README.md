@@ -1,6 +1,9 @@
 # OpsAgent 服务器诊断智能体
 
-服务器告警智能诊断系统，支持 **Agentic 多轮推理**，自主决策诊断路径，深度分析告警根因。
+> 🤖 基于大模型（通义千问 Qwen / Openai）的服务器告警智能诊断 Agent，支持 **Agentic 多轮推理**（Reason → Retrieve → Observe → Decide），自主决策诊断路径，深度分析告警根因。
+> AIOps · LLM Agent · DevOps · SRE · 故障自愈 · Webhook 告警 · Prometheus / Zabbix / 飞书集成 · 100+ 安全白名单运维命令 · Python · Flask
+> 🤖 AI-powered server alert diagnosis agent with multi-round agentic reasoning (ReAct loop). Receives webhooks from Prometheus / Zabbix, autonomously plans diagnostic paths and produces evidence-chained root-cause reports.
+
 
 ## 目录
 
